@@ -110,7 +110,10 @@ def test_batch_archive_contains_successful_files_even_if_another_job_failed(tmp_
     }
 
     monkeypatch.setattr(main, "DOWNLOAD_DIR", download_root)
-    class FakeQueue:\n        connection = FakeRedis()\n\n    monkeypatch.setattr(main, "download_queue", FakeQueue())
+    class FakeQueue:
+        connection = FakeRedis()
+
+    monkeypatch.setattr(main, "download_queue", FakeQueue())
     monkeypatch.setattr(main.Job, "fetch", lambda job_id, **_kwargs: jobs[job_id])
 
     response = main.download_batch_archive(batch_id)
