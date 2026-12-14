@@ -10,7 +10,11 @@ Self-hosted bulk media downloader and archive manager.
 - Retry failed transfers.
 - SHA-256 checksums and file sizes.
 - Individual file downloads and batch ZIP exports.
-- URL validation and private-network destination rejection for submitted URLs.
+- URL validation for submitted URLs and every direct-download redirect, including rejection of private, loopback, link-local and reserved IP destinations.
+- Direct-download requests ignore ambient proxy environment variables.
+- A 2 GiB default per-file size limit, configurable through `MAX_DOWNLOAD_BYTES`.
+- Readiness checks for Redis-backed queue availability.
+- Batch ZIP exports include successful files after all jobs have reached a terminal state, even if some jobs failed.
 - Docker Compose deployment and Netlify-compatible frontend.
 
 ## YouTube source support
@@ -36,8 +40,13 @@ The Docker image installs FFmpeg, Deno and yt-dlp's default EJS components. Deno
 4. Run `docker compose up --build`.
 5. Open `http://localhost:5173`.
 
-API health: `http://localhost:8000/health`  
+API liveness: `http://localhost:8000/health`  
+API readiness: `http://localhost:8000/ready`  
 API docs: `http://localhost:8000/docs`
+
+## Automated checks
+
+GitHub Actions builds the frontend, compiles the backend, and runs backend tests for URL validation, redirect handling, download limits, checksums, authentication, retry validation, and batch exports.
 
 ## Server deployment
 Run the API, Redis and workers on a persistent VPS with Docker Compose. The compose worker service starts the number of processes configured by `MAX_CONCURRENT_DOWNLOADS` (default 3). Mount persistent storage for `/data`. Put the API behind HTTPS and configure a strong `API_TOKEN`.
@@ -51,6 +60,8 @@ Netlify hosts the frontend only. Connect this repository to a Netlify site with:
 Also set `CORS_ORIGINS` on the API server to the exact Netlify origin.
 
 ## Important operational notes
-- Configure sensible storage quotas. Video files can be large.
+- `MAX_DOWNLOAD_BYTES` defaults to 2 GiB per file. Set it to `0` only if you deliberately want unlimited downloads.
+- Configure storage quotas and monitor the persistent `/data` volume. Batch downloads can still consume substantial disk space.
 - Do not expose Redis or the worker service publicly.
+- URL validation is not a substitute for network isolation. If the API accepts URLs from untrusted users, enforce outbound network rules at the host or container layer as an additional SSRF boundary.
 - Use HTTPS and keep the API token secret.
