@@ -28,6 +28,7 @@ jobs:
       API_TOKEN: ci-test-token
       DOWNLOAD_DIR: /tmp/frametheivery-downloads
       REDIS_URL: redis://localhost:6379/0
+      PYTHONPATH: .
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
