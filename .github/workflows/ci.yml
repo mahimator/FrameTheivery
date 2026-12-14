@@ -35,6 +35,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -r backend/requirements.txt
+      - run: python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - run: python -m compileall -q backend/app
       - run: pytest -q backend/tests
