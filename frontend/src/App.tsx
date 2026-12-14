@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, CheckCircle2, CircleAlert, Clock3, FileArchive, FileVideo2, Link2, LoaderCircle, RefreshCw, ShieldCheck, RotateCcw, Server, Settings2 } from "lucide-react";
 
 const DEFAULT_API = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:8000" : "");
@@ -17,6 +17,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [showConnection, setShowConnection] = useState(!localStorage.getItem("ft_api_base") || !localStorage.getItem("ft_token"));
+  const refreshInFlight = useRef(false);
   const parsed = useMemo(() => [...new Set(urls.split(/\s+/).map(x => x.trim()).filter(Boolean))], [urls]);
   const completed = jobs.filter(j => j.status === "finished").length;
   const failed = jobs.filter(j => j.status === "failed").length;
@@ -36,9 +37,16 @@ export default function App() {
     return body;
   }
   async function refresh() {
-    if (!token || !base) return;
-    try { const data = await request("/api/v1/jobs"); setJobs(data.jobs || []); }
-    catch (e) { setMessage(e instanceof Error ? e.message : "Unable to refresh queue"); }
+    if (!token || !base || refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    try {
+      const data = await request("/api/v1/jobs");
+      setJobs(data.jobs || []);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Unable to refresh queue");
+    } finally {
+      refreshInFlight.current = false;
+    }
   }
   useEffect(() => {
     if (!token || !base) return;
@@ -65,7 +73,7 @@ export default function App() {
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a"); link.href = objectUrl;
       link.download = filename;
-      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(objectUrl);
+      document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (e) { setMessage(e instanceof Error ? e.message : "Download failed"); }
   }
   async function retry(jobId: string) {
@@ -98,7 +106,7 @@ export default function App() {
     <section className="queue panel"><div className="section-title"><div><span className="step">02</span><h2>Transfer queue</h2></div><button className="text-button" onClick={refresh}><RefreshCw size={14}/> Refresh</button></div>
       {!jobs.length ? <div className="empty"><div className="empty-icon"><Link2 size={22}/></div><strong>{base && token ? "Nothing in the queue yet" : "Connect your download server"}</strong><span>{base && token ? "Paste your first batch of URLs above." : "Deploy the backend separately, then add its API URL in connection settings."}</span></div> : <div className="job-list">{jobs.map(job=><article className="job" key={job.id}><div className="file-icon"><FileVideo2 size={18}/></div><div className="job-info"><strong>{job.result?.filename || job.url || job.id.slice(0,8)}</strong><small>{job.result ? fmt(job.result.bytes) + " · SHA-256 " + job.result.sha256.slice(0,12) : job.error || (job.phase === "extracting" ? "Reading YouTube video…" : job.phase === "processing" ? "Merging audio and video…" : job.phase === "connecting" ? "Connecting…" : job.downloaded_bytes ? fmt(job.downloaded_bytes) + (job.total_bytes ? " / " + fmt(job.total_bytes) : " downloaded") : "Waiting for worker")}</small>{job.status==="started" && <div className="progress"><span style={{width: (job.progress ?? 0) + "%"}}/></div>}</div><div className="job-actions"><span className={"status "+job.status}>{job.progress != null && job.status==="started" ? job.progress+"%" : job.status}</span>{job.status==="finished" && <button className="mini-button" title="Download file" onClick={()=>download(`/api/v1/jobs/${job.id}/file`, job.result?.filename || "video") }><ArrowDownToLine size={15}/></button>}{job.status==="failed" && <button className="mini-button" title="Retry" onClick={()=>retry(job.id)}><RotateCcw size={15}/></button>}</div></article>)}</div>}
     </section>
-    {batches.size > 0 && <section className="queue panel"><div className="section-title"><div><span className="step">03</span><h2>Batch exports</h2></div></div>{[...batches.entries()].map(([id,items])=><div className="batch-row" key={id}><div><strong>{id.slice(0,8)}</strong><small>{items.length} files · {items.filter(j=>j.status==="finished").length} complete</small></div><button className="text-button" disabled={items.some(j=>j.status!=="finished")} onClick={()=>download(`/api/v1/batches/${id}/archive`, `frametheivery-${id.slice(0,8)}.zip`)}><FileArchive size={15}/> Download ZIP</button></div>)}</section>}
+    {batches.size > 0 && <section className="queue panel"><div className="section-title"><div><span className="step">03</span><h2>Batch exports</h2></div></div>{[...batches.entries()].map(([id,items])=><div className="batch-row" key={id}><div><strong>{id.slice(0,8)}</strong><small>{items.length} files · {items.filter(j=>j.status==="finished").length} complete</small></div><button className="text-button" disabled={items.some(j=>["queued","started","deferred"].includes(j.status)) || !items.some(j=>j.status==="finished")} onClick={()=>download(`/api/v1/batches/${id}/archive`, `frametheivery-${id.slice(0,8)}.zip`)}><FileArchive size={15}/> Download successful files</button></div>)}</section>}
     <footer><span>FRAMETHEIVERY · SELF-HOSTED MEDIA TOOL</span><span>Files stay on your server.</span></footer>
     {showConnection && <div className="modal-backdrop"><div className="modal panel"><div className="eyebrow">SERVER CONNECTION</div><h2>Connect your instance</h2><p>Netlify hosts this interface. Your API, queue and video workers run on your own server.</p><label>Backend API URL</label><input value={apiDraft} onChange={e=>setApiDraft(e.target.value)} placeholder="https://api.your-domain.com" type="url"/><label>API token</label><input value={tokenDraft} onChange={e=>setTokenDraft(e.target.value)} placeholder="Your server API token" type="password"/><button className="primary full" onClick={saveConnection} disabled={!apiDraft.trim() || !tokenDraft.trim()}><Server size={16}/> Save connection</button></div></div>}
   </main>;
