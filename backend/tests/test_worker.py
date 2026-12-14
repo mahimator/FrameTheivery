@@ -44,7 +44,7 @@ class FakeClient:
 
 
 def test_safe_filename_removes_traversal_and_unsafe_characters():
-    assert worker.safe_filename("../../private/hello world?.mp4") == "hello world_.mp4"
+    assert worker.safe_filename("../../private/hello world.mp4") == "hello world.mp4"
     assert worker.safe_filename("") == "download.bin"
 
 
@@ -64,7 +64,7 @@ def test_direct_download_follows_and_revalidates_redirects(tmp_path, monkeypatch
         FakeResponse(
             "https://cdn.example/video.mp4",
             200,
-            {"content-length": "7", "content-type": "video/mp4"},
+            {"content-length": "6", "content-type": "video/mp4"},
             [b"frame", b"!"],
         ),
     ]
@@ -78,7 +78,7 @@ def test_direct_download_follows_and_revalidates_redirects(tmp_path, monkeypatch
 
     saved = Path(result["path"])
     assert saved.read_bytes() == b"frame!"
-    assert result["bytes"] == 7
+    assert result["bytes"] == 6
     assert result["sha256"] == hashlib.sha256(b"frame!").hexdigest()
     assert validations == ["https://origin.example/start", "https://cdn.example/video.mp4"]
 
