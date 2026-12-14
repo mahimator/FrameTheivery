@@ -38,11 +38,14 @@ def set_progress(downloaded: int, total: int | None, phase: str = "downloading")
     job.save_meta()
 
 def file_result(path: Path, content_type: str | None = None) -> dict:
+    size = path.stat().st_size
+    if MAX_DOWNLOAD_BYTES and size > MAX_DOWNLOAD_BYTES:
+        path.unlink(missing_ok=True)
+        raise ValueError('Download exceeds configured size limit.')
     digest = hashlib.sha256()
     with path.open("rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
-    size = path.stat().st_size
     set_progress(size, size, "complete")
     return {
         "path": str(path),
@@ -112,7 +115,7 @@ def download_direct(job_dir: Path, url: str) -> dict:
     set_progress(0, None, "connecting")
 
     try:
-        with httpx.Client(follow_redirects=False, timeout=httpx.Timeout(30.0, read=120.0)) as client:
+        with httpx.Client(follow_redirects=False, trust_env=False, timeout=httpx.Timeout(30.0, read=120.0)) as client:
             current = url
             for _ in range(6):
                 validate_public_url(current)
@@ -125,8 +128,9 @@ def download_direct(job_dir: Path, url: str) -> dict:
                         continue
                     response.raise_for_status()
                     content_type = response.headers.get("content-type", "application/octet-stream")
-                    if "text/html" in content_type.lower():
-                        raise ValueError("URL returned an HTML page, not a direct media file.")
+                    lowered_type = content_type.lower().split(';', 1)[0].strip()
+                    if lowered_type.startswith('text/') or lowered_type in {'application/json', 'application/xml', 'application/xhtml+xml'}:
+                        raise ValueError("URL returned a web page or document, not direct media.")
                     raw_length = response.headers.get("content-length")
                     total = int(raw_length) if raw_length and raw_length.isdigit() else None
                     if MAX_DOWNLOAD_BYTES and total and total > MAX_DOWNLOAD_BYTES:
