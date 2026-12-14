@@ -142,9 +142,12 @@ def list_jobs(
 ):
     redis = download_queue.connection
     ids = sorted(
-        raw_id.decode() if isinstance(raw_id, bytes) else str(raw_id)
-        for raw_id in redis.smembers("ft:all_jobs")
-    , reverse=True)
+        [
+            raw_id.decode() if isinstance(raw_id, bytes) else str(raw_id)
+            for raw_id in redis.smembers("ft:all_jobs")
+        ],
+        reverse=True,
+    )
     total = len(ids)
     jobs = []
     for job_id in ids[offset:offset + limit]:
