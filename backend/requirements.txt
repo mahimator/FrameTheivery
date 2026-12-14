@@ -6,3 +6,4 @@ rq==2.3.3
 pydantic-settings==2.8.1
 python-multipart==0.0.20
 yt-dlp[default]>=2025.11.12,<2027
+pytest==8.3.5
