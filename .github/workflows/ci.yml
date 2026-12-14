@@ -2,12 +2,11 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches:
+      - "**"
   pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
+    branches:
+      - "**"
 
 jobs:
   frontend:
@@ -27,15 +26,13 @@ jobs:
     runs-on: ubuntu-latest
     env:
       API_TOKEN: ci-test-token
-      DOWNLOAD_DIR: ${{ runner.temp }}/frametheivery-downloads
+      DOWNLOAD_DIR: /tmp/frametheivery-downloads
       REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: backend/requirements.txt
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -r backend/requirements.txt
       - run: python -m compileall -q backend/app
